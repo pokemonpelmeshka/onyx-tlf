@@ -506,7 +506,9 @@ addBtn.MouseButton1Click:Connect(function()
         keyStatus.Text = "Ошибка: " .. msg
         keyStatus.TextColor3 = C.red
     end
-end)local fovCircle
+end)
+
+local fovCircle
 
 local function startVisuals()
     local gui = Instance.new("ScreenGui")
