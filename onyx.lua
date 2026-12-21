@@ -195,9 +195,8 @@ addBtn.Font = Enum.Font.SourceSansBold
 addBtn.TextSize = 14
 addBtn.Parent = keyFrame
 
--- ===== ФУНКЦИЯ ЗАПУСКА ОСНОВНОГО ЧИТА =====
+-- ===== ОСНОВНОЙ ЧИТ =====
 local function startMainCheat()
-    -- ===== МЕНЮ =====
     local gui = Instance.new("ScreenGui")
     gui.Name = "OnyxMain"
     gui.ResetOnSpawn = false
@@ -313,7 +312,6 @@ local function startMainCheat()
     createToggle(visList, "Optimization", "optimization")
     createToggle(visList, "No Fog", "nofog")
 
-    -- ===== ESP =====
     local espCache = {}
     local function createESP(player)
         if player == LocalPlayer then return end
@@ -343,7 +341,6 @@ local function startMainCheat()
     Players.PlayerRemoving:Connect(removeESP)
     for _, p in ipairs(Players:GetPlayers()) do if p.Character then createESP(p) end end
 
-    -- ===== ЦЕЛЬ =====
     local function getTarget()
         local closest, shortest = nil, math.huge
         for _, player in ipairs(Players:GetPlayers()) do
@@ -366,7 +363,6 @@ local function startMainCheat()
         return closest
     end
 
-    -- ===== MAIN LOOP =====
     RunService.RenderStepped:Connect(function()
         local target = getTarget()
         if target then
@@ -415,7 +411,6 @@ local function startMainCheat()
         if state.nofog then Lighting.FogEnd = 100000 end
     end)
 
-    -- ===== MOVEMENT =====
     RunService.Heartbeat:Connect(function()
         if LocalPlayer.Character then
             local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
@@ -454,7 +449,6 @@ local function startMainCheat()
         end
     end)
 
-    -- ===== АВТО-РЕСПАВН =====
     local respawnConn = {}
     RunService.Heartbeat:Connect(function()
         if state.autorespawn then
@@ -483,7 +477,6 @@ local function startMainCheat()
         end
     end)
 
-    -- ===== АНТИ-АФК =====
     local afkThread = nil
     local function startAntiAFK()
         if afkThread then return end
@@ -510,7 +503,6 @@ local function startMainCheat()
         end
     end)
 
-    -- ===== КНОПКА МЕНЮ =====
     UserInputService.InputBegan:Connect(function(input, gp)
         if input.KeyCode == Enum.KeyCode.Insert then
             main.Visible = not main.Visible
