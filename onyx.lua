@@ -1,6 +1,6 @@
 -- =====================================================================
--- ONYX FULL — The Lost Front
--- Key System + Aimbot + SilentAim + TriggerBot + ESP + Movement + Player + Visuals
+-- ONYX FULL — Part 1
+-- Key System + Menu + Aimbot + SilentAim + TriggerBot
 -- =====================================================================
 
 local Players = game:GetService("Players")
@@ -57,7 +57,6 @@ local function checkKey(key)
     local keys = loadKeys()
     local data = keys[key]
     if not data then return false, "Ключ не найден" end
-
     if data.expires == nil or data.expires == 0 then
         if data.duration == "forever" then
             data.expires = -1
@@ -66,12 +65,9 @@ local function checkKey(key)
         end
         saveKeys(keys)
     end
-
     if data.expires == -1 then return true, "Навсегда" end
-
     local now = os.time()
     if now > data.expires then return false, "Ключ истёк" end
-
     local left = data.expires - now
     local days = math.floor(left / 86400)
     local hours = math.floor((left % 86400) / 3600)
@@ -83,7 +79,6 @@ local function addKey(masterCode, keyName, durationType)
     if masterCode ~= MASTER_CODE then return false, "Неверный мастер-код" end
     local keys = loadKeys()
     if keys[keyName] then return false, "Ключ уже существует" end
-
     local durations = {
         ["forever"] = { duration = "forever", duration_seconds = nil },
         ["month"] = { duration = "month", duration_seconds = 30*24*60*60 },
@@ -94,7 +89,6 @@ local function addKey(masterCode, keyName, durationType)
     }
     local dur = durations[durationType]
     if not dur then return false, "Неизвестный тип срока" end
-
     keys[keyName] = { duration = dur.duration, duration_seconds = dur.duration_seconds, expires = nil }
     saveKeys(keys)
     return true, "Ключ добавлен"
@@ -107,7 +101,8 @@ local state = {
     fly = false, speed = false, noclip = false,
     highjump = false, infjump = false, walkspeed = 16,
     godmode = false, antiafk = false, autorespawn = false,
-    esp = false, fullbright = false, optimization = false, nofog = false
+    esp = false, fullbright = false, optimization = false, nofog = false,
+    boxes = false, healthbar = false, nametags = false, tracers = false, chams = false
 }
 
 -- ===== ОКНО КЛЮЧА =====
