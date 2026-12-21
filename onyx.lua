@@ -472,23 +472,6 @@ local function startMainCheat()
         end
     end)
 
-    local afkThread = nil
-    local function startAntiAFK()
-        if afkThread then return end
-        afkThread = task.spawn(function()
-            while state.antiafk do
-                pcall(function()
-                    VirtualUser:CaptureController()
-                    VirtualUser:ClickButton2(Vector2.new())
-                end)
-                task.wait(60)
-            end
-        end)
-    end
-    local function stopAntiAFK()
-        if afkThread then task.cancel(afkThread) afkThread = nil end
-    end
-
     LocalPlayer.Idled:Connect(function()
         if state.antiafk then
             pcall(function()
