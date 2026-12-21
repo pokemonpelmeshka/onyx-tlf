@@ -750,6 +750,6 @@ end
 
 local oldStart = startMainCheat
 startMainCheat = function()
-    oldStart()
     startVisuals()
+    oldStart()
 end
