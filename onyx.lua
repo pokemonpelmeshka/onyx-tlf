@@ -1,8 +1,3 @@
--- =====================================================================
--- ONYX FULL — Part 1
--- Key System + Menu + Aimbot + SilentAim + TriggerBot
--- =====================================================================
-
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -105,7 +100,6 @@ local state = {
     boxes = false, healthbar = false, nametags = false, tracers = false, chams = false
 }
 
--- ===== ОКНО КЛЮЧА =====
 local keyGui = Instance.new("ScreenGui")
 keyGui.Name = "OnyxKey"
 keyGui.ResetOnSpawn = false
@@ -190,7 +184,6 @@ addBtn.Font = Enum.Font.SourceSansBold
 addBtn.TextSize = 14
 addBtn.Parent = keyFrame
 
--- ===== ОСНОВНОЙ ЧИТ =====
 local function startMainCheat()
     local gui = Instance.new("ScreenGui")
     gui.Name = "OnyxMain"
@@ -513,13 +506,7 @@ addBtn.MouseButton1Click:Connect(function()
         keyStatus.Text = "Ошибка: " .. msg
         keyStatus.TextColor3 = C.red
     end
-end)
-
--- =====================================================================
--- ONYX FULL — Part 2: ESP Visuals
--- =====================================================================
-
-local fovCircle
+end)local fovCircle
 
 local function startVisuals()
     local gui = Instance.new("ScreenGui")
