@@ -514,3 +514,253 @@ addBtn.MouseButton1Click:Connect(function()
         keyStatus.TextColor3 = C.red
     end
 end)
+
+-- =====================================================================
+-- ONYX FULL — Part 2: ESP Visuals
+-- =====================================================================
+
+local fovCircle
+
+local function startVisuals()
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "OnyxVisuals"
+    gui.ResetOnSpawn = false
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    gui.Parent = game.CoreGui
+
+    local espFolder = Instance.new("Folder")
+    espFolder.Name = "OnyxESP"
+    espFolder.Parent = gui
+
+    local tracerFolder = Instance.new("Folder")
+    tracerFolder.Name = "OnyxTracers"
+    tracerFolder.Parent = gui
+
+    local function createHealthBar(player)
+        if player == LocalPlayer then return end
+        local char = player.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+
+        local bar = Instance.new("Frame")
+        bar.Name = "OnyxHealth_" .. player.Name
+        bar.Size = UDim2.new(0, 4, 0, 40)
+        bar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        bar.BorderSizePixel = 0
+        bar.Parent = espFolder
+
+        local fill = Instance.new("Frame")
+        fill.Name = "Fill"
+        fill.Size = UDim2.new(1, 0, hum.Health / hum.MaxHealth, 0)
+        fill.Position = UDim2.new(0, 0, 1 - hum.Health / hum.MaxHealth, 0)
+        fill.BackgroundColor3 = Color3.fromRGB(0, 255, 100)
+        fill.BorderSizePixel = 0
+        fill.Parent = bar
+
+        return bar, fill, hum
+    end
+
+    local function createNameTag(player)
+        if player == LocalPlayer then return end
+        local char = player.Character
+        if not char then return end
+        local head = char:FindFirstChild("Head")
+        if not head then return end
+
+        local billboard = Instance.new("BillboardGui")
+        billboard.Name = "OnyxName_" .. player.Name
+        billboard.Size = UDim2.new(0, 200, 0, 30)
+        billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+        billboard.AlwaysOnTop = true
+        billboard.Adornee = head
+        billboard.Parent = espFolder
+
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.new(1, 0, 1, 0)
+        label.BackgroundTransparency = 1
+        label.Text = player.DisplayName
+        label.TextColor3 = C.text
+        label.TextStrokeTransparency = 0
+        label.Font = Enum.Font.SourceSansBold
+        label.TextSize = 16
+        label.Parent = billboard
+
+        return billboard, label
+    end
+
+    local function createBox(player)
+        if player == LocalPlayer then return end
+        local char = player.Character
+        if not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+
+        local box = Instance.new("Frame")
+        box.Name = "OnyxBox_" .. player.Name
+        box.BackgroundTransparency = 1
+        box.BorderSizePixel = 2
+        box.BorderColor3 = C.enemy
+        box.Parent = espFolder
+
+        return box, root
+    end
+
+    local function createTracer(player)
+        if player == LocalPlayer then return end
+        local char = player.Character
+        if not char then return end
+        local head = char:FindFirstChild("Head")
+        if not head then return end
+
+        local line = Instance.new("Frame")
+        line.Name = "OnyxTracer_" .. player.Name
+        line.BackgroundColor3 = C.enemy
+        line.BorderSizePixel = 0
+        line.Size = UDim2.new(0, 2, 0, 2)
+        line.Parent = tracerFolder
+
+        return line, head
+    end
+
+    local function createChams(player)
+        if player == LocalPlayer then return end
+        local char = player.Character
+        if not char then return end
+
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                local hl = Instance.new("Highlight")
+                hl.Name = "OnyxCham"
+                hl.FillColor = C.enemy
+                hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                hl.FillTransparency = 0.5
+                hl.Adornee = part
+                hl.Parent = part
+            end
+        end
+    end
+
+    local healthBars = {}
+    local nameTags = {}
+    local boxes = {}
+    local tracers = {}
+
+    local function updateESP()
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                local char = player.Character
+                local head = char:FindFirstChild("Head")
+                local root = char:FindFirstChild("HumanoidRootPart")
+                local hum = char:FindFirstChildOfClass("Humanoid")
+
+                if head and root and hum then
+                    local headPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                    local rootPos, rootOnScreen = Camera:WorldToViewportPoint(root.Position)
+
+                    if onScreen and rootOnScreen then
+                        if state.boxes then
+                            if not boxes[player] then
+                                boxes[player] = createBox(player)
+                            end
+                            local box = boxes[player][1]
+                            local top = headPos.Y - 20
+                            local bottom = rootPos.Y + 20
+                            local left = headPos.X - 20
+                            local right = headPos.X + 20
+                            box.Position = UDim2.new(0, left, 0, top)
+                            box.Size = UDim2.new(0, right - left, 0, bottom - top)
+                            box.Visible = true
+                            box.BorderColor3 = (state.teamcheck and player.Team == LocalPlayer.Team) and C.team or C.enemy
+                        elseif boxes[player] then
+                            boxes[player][1].Visible = false
+                        end
+
+                        if state.healthbar then
+                            if not healthBars[player] then
+                                healthBars[player] = createHealthBar(player)
+                            end
+                            local bar = healthBars[player][1]
+                            local fill = healthBars[player][2]
+                            local h = healthBars[player][3]
+                            bar.Position = UDim2.new(0, headPos.X - 30, 0, headPos.Y - 20)
+                            bar.Visible = true
+                            if h then
+                                local ratio = h.Health / h.MaxHealth
+                                fill.Size = UDim2.new(1, 0, ratio, 0)
+                                fill.Position = UDim2.new(0, 0, 1 - ratio, 0)
+                                fill.BackgroundColor3 = Color3.fromRGB(255 * (1 - ratio), 255 * ratio, 0)
+                            end
+                        elseif healthBars[player] then
+                            healthBars[player][1].Visible = false
+                        end
+
+                        if state.nametags then
+                            if not nameTags[player] then
+                                nameTags[player] = createNameTag(player)
+                            end
+                            local bb = nameTags[player][1]
+                            local lbl = nameTags[player][2]
+                            bb.Enabled = true
+                            lbl.Text = player.DisplayName .. " [" .. math.floor(hum.Health) .. "]"
+                        elseif nameTags[player] then
+                            nameTags[player][1].Enabled = false
+                        end
+
+                        if state.tracers then
+                            if not tracers[player] then
+                                tracers[player] = createTracer(player)
+                            end
+                            local line = tracers[player][1]
+                            local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                            local dist = (Vector2.new(headPos.X, headPos.Y) - center).Magnitude
+                            local angle = math.deg(math.atan2(headPos.Y - center.Y, headPos.X - center.X))
+                            line.Position = UDim2.new(0, center.X, 0, center.Y)
+                            line.Size = UDim2.new(0, 2, 0, dist)
+                            line.Rotation = angle - 90
+                            line.BackgroundColor3 = (state.teamcheck and player.Team == LocalPlayer.Team) and C.team or C.enemy
+                            line.Visible = true
+                        elseif tracers[player] then
+                            tracers[player][1].Visible = false
+                        end
+
+                        if state.chams then
+                            createChams(player)
+                        end
+                    else
+                        if boxes[player] then boxes[player][1].Visible = false end
+                        if healthBars[player] then healthBars[player][1].Visible = false end
+                        if tracers[player] then tracers[player][1].Visible = false end
+                    end
+                end
+            end
+        end
+    end
+
+    RunService.RenderStepped:Connect(updateESP)
+
+    fovCircle = Instance.new("Frame")
+    fovCircle.Name = "OnyxFOV"
+    fovCircle.Size = UDim2.new(0, state.fov * 2, 0, state.fov * 2)
+    fovCircle.Position = UDim2.new(0.5, -state.fov, 0.5, -state.fov)
+    fovCircle.BackgroundTransparency = 1
+    fovCircle.BorderSizePixel = 2
+    fovCircle.BorderColor3 = C.accent2
+    fovCircle.Parent = gui
+
+    RunService.RenderStepped:Connect(function()
+        if state.show_fov then
+            fovCircle.Size = UDim2.new(0, state.fov * 2, 0, state.fov * 2)
+            fovCircle.Position = UDim2.new(0.5, -state.fov, 0.5, -state.fov)
+            fovCircle.Visible = true
+        else
+            fovCircle.Visible = false
+        end
+    end)
+end
+
+local oldStart = startMainCheat
+startMainCheat = function()
+    oldStart()
+    startVisuals()
+end
