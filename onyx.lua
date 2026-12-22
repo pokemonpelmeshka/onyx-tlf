@@ -1,26 +1,338 @@
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+
+local CONFIG = {
+    colors = {
+        bg = Color3.fromRGB(10, 10, 14),
+        panel = Color3.fromRGB(18, 18, 26),
+        card = Color3.fromRGB(28, 28, 40),
+        accent = Color3.fromRGB(155, 89, 182),
+        accent2 = Color3.fromRGB(255, 110, 199),
+        text = Color3.fromRGB(255, 255, 255),
+        dim = Color3.fromRGB(140, 140, 160),
+        enemy = Color3.fromRGB(255, 70, 70),
+        team = Color3.fromRGB(70, 170, 255),
+        on = Color3.fromRGB(155, 89, 182),
+        off = Color3.fromRGB(50, 50, 65),
+        green = Color3.fromRGB(0, 255, 100),
+        red = Color3.fromRGB(255, 80, 80)
+    },
+    glass = {
+        panelTransparency = 0.15,
+        cardTransparency = 0.2,
+        strokeTransparency = 0.4,
+        strokeThickness = 1,
+        cornerRadius = 14,
+        cardCornerRadius = 10,
+        buttonCornerRadius = 8,
+        gradient = {
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 30, 45)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 12, 18))
+            })
+        },
+        strokeGradient = {
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 80, 100))
+            })
+        }
+    },
+    anim = {
+        openTime = 0.3,
+        hoverTime = 0.15,
+        clickTime = 0.1,
+        toggleTime = 0.2,
+        tabTime = 0.25,
+        openScale = 0.85,
+        clickScale = 0.94
+    }
+}
+
+local function tween(instance, time, props, style)
+    local info = TweenInfo.new(time, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    local t = TweenService:Create(instance, info, props)
+    t:Play()
+    return t
+end
+
+local function ApplyGlassStyle(instance, isCard)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, isCard and CONFIG.glass.cardCornerRadius or CONFIG.glass.cornerRadius)
+    corner.Parent = instance
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = CONFIG.glass.strokeThickness
+    stroke.Transparency = CONFIG.glass.strokeTransparency
+    stroke.Color = Color3.fromRGB(255, 255, 255)
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = instance
+
+    local grad = Instance.new("UIGradient")
+    grad.Color = CONFIG.glass.strokeGradient.Color
+    grad.Rotation = 45
+    grad.Parent = stroke
+
+    return corner, stroke
+end
+
+local function AddSpringClick(button)
+    local baseSize = button.Size
+    local pressed = false
+
+    button.MouseButton1Down:Connect(function()
+        pressed = true
+        tween(button, CONFIG.anim.clickTime, {Size = UDim2.new(baseSize.X.Scale * CONFIG.anim.clickScale, baseSize.X.Offset * CONFIG.anim.clickScale, baseSize.Y.Scale * CONFIG.anim.clickScale, baseSize.Y.Offset * CONFIG.anim.clickScale)}, Enum.EasingStyle.Back)
+    end)
+
+    button.MouseButton1Up:Connect(function()
+        if pressed then
+            pressed = false
+            tween(button, CONFIG.anim.clickTime, {Size = baseSize}, Enum.EasingStyle.Back)
+        end
+    end)
+
+    button.MouseLeave:Connect(function()
+        if pressed then
+            pressed = false
+            tween(button, CONFIG.anim.clickTime, {Size = baseSize}, Enum.EasingStyle.Back)
+        end
+    end)
+end
+
+local function AddRippleEffect(button)
+    button.ClipsDescendants = true
+    local ripple = Instance.new("Frame")
+    ripple.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    ripple.BackgroundTransparency = 0.7
+    ripple.Size = UDim2.new(0, 0, 0, 0)
+    ripple.Position = UDim2.new(0.5, 0, 0.5, 0)
+    ripple.AnchorPoint = Vector2.new(0.5, 0.5)
+    ripple.ZIndex = 10
+    ripple.Parent = button
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(1, 0)
+    corner.Parent = ripple
+
+    button.MouseButton1Down:Connect(function()
+        local mouse = UserInputService:GetMouseLocation()
+        local abs = button.AbsolutePosition
+        local relX = (mouse.X - abs.X) / button.AbsoluteSize.X
+        local relY = (mouse.Y - abs.Y) / button.AbsoluteSize.Y
+
+        ripple.Position = UDim2.new(relX, 0, relY, 0)
+        ripple.Size = UDim2.new(0, 0, 0, 0)
+        ripple.BackgroundTransparency = 0.7
+
+        local maxSize = math.max(button.AbsoluteSize.X, button.AbsoluteSize.Y) * 2.5
+        local t1 = tween(ripple, 0.45, {Size = UDim2.new(0, maxSize, 0, maxSize), BackgroundTransparency = 1}, Enum.EasingStyle.Quad)
+        t1.Completed:Connect(function()
+            ripple.Size = UDim2.new(0, 0, 0, 0)
+            ripple.BackgroundTransparency = 0.7
+        end)
+    end)
+end
+
+local function CreateGlassFrame(parent, size, position, transparency, isCard)
+    local frame = Instance.new("Frame")
+    frame.Size = size
+    frame.Position = position
+    frame.BackgroundColor3 = CONFIG.colors.bg
+    frame.BackgroundTransparency = transparency or CONFIG.glass.panelTransparency
+    frame.BorderSizePixel = 0
+    frame.Parent = parent
+    ApplyGlassStyle(frame, isCard)
+
+    local grad = Instance.new("UIGradient")
+    grad.Color = CONFIG.glass.gradient.Color
+    grad.Rotation = 90
+    grad.Parent = frame
+
+    return frame
+end
+
+local function CreateGlassButton(parent, text, size, position)
+    local btn = Instance.new("TextButton")
+    btn.Size = size
+    btn.Position = position
+    btn.BackgroundColor3 = CONFIG.colors.card
+    btn.BackgroundTransparency = 0.2
+    btn.Text = text
+    btn.TextColor3 = CONFIG.colors.text
+    btn.Font = Enum.Font.SourceSansBold
+    btn.TextSize = 14
+    btn.AutoButtonColor = false
+    btn.BorderSizePixel = 0
+    btn.Parent = parent
+
+    ApplyGlassStyle(btn)
+    AddSpringClick(btn)
+    AddRippleEffect(btn)
+
+    local originalStroke
+    for _, c in ipairs(btn:GetChildren()) do
+        if c:IsA("UIStroke") then originalStroke = c break end
+    end
+
+    btn.MouseEnter:Connect(function()
+        if originalStroke then
+            tween(originalStroke, CONFIG.anim.hoverTime, {Color = CONFIG.colors.accent2, Transparency = 0.1})
+        end
+        tween(btn, CONFIG.anim.hoverTime, {BackgroundTransparency = 0.1})
+    end)
+
+    btn.MouseLeave:Connect(function()
+        if originalStroke then
+            tween(originalStroke, CONFIG.anim.hoverTime, {Color = Color3.fromRGB(255,255,255), Transparency = CONFIG.glass.strokeTransparency})
+        end
+        tween(btn, CONFIG.anim.hoverTime, {BackgroundTransparency = 0.2})
+    end)
+
+    return btn
+end
+
+local function CreateToggle(parent, label, initialState, callback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, -10, 0, 34)
+    frame.BackgroundColor3 = CONFIG.colors.card
+    frame.BackgroundTransparency = 0.2
+    frame.BorderSizePixel = 0
+    frame.Parent = parent
+    ApplyGlassStyle(frame, true)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(0.7, 0, 1, 0)
+    lbl.Position = UDim2.new(0, 10, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label
+    lbl.TextColor3 = CONFIG.colors.text
+    lbl.Font = Enum.Font.SourceSans
+    lbl.TextSize = 14
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = frame
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.new(0, 36, 0, 18)
+    track.Position = UDim2.new(1, -46, 0.5, -9)
+    track.BackgroundColor3 = initialState and CONFIG.colors.on or CONFIG.colors.off
+    track.BorderSizePixel = 0
+    track.Parent = frame
+
+    local trackCorner = Instance.new("UICorner")
+    trackCorner.CornerRadius = UDim.new(1, 0)
+    trackCorner.Parent = track
+
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0, 14, 0, 14)
+    dot.Position = UDim2.new(0, initialState and 20 or 2, 0.5, -7)
+    dot.BackgroundColor3 = CONFIG.colors.text
+    dot.BorderSizePixel = 0
+    dot.Parent = track
+
+    local dotCorner = Instance.new("UICorner")
+    dotCorner.CornerRadius = UDim.new(1, 0)
+    dotCorner.Parent = dot
+
+    local state = initialState
+    track.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            state = not state
+            tween(dot, CONFIG.anim.toggleTime, {Position = UDim2.new(0, state and 20 or 2, 0.5, -7)}, Enum.EasingStyle.Exponential)
+            tween(track, CONFIG.anim.toggleTime, {BackgroundColor3 = state and CONFIG.colors.on or CONFIG.colors.off}, Enum.EasingStyle.Exponential)
+            if callback then callback(state) end
+        end
+    end)
+
+    return frame
+end
+
+local function CreateSlider(parent, label, min, max, value, callback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, -10, 0, 46)
+    frame.BackgroundColor3 = CONFIG.colors.card
+    frame.BackgroundTransparency = 0.2
+    frame.BorderSizePixel = 0
+    frame.Parent = parent
+    ApplyGlassStyle(frame, true)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -10, 0, 18)
+    lbl.Position = UDim2.new(0, 10, 0, 2)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label .. ": " .. tostring(value)
+    lbl.TextColor3 = CONFIG.colors.text
+    lbl.Font = Enum.Font.SourceSans
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = frame
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(1, -20, 0, 6)
+    bar.Position = UDim2.new(0, 10, 0, 26)
+    bar.BackgroundColor3 = CONFIG.colors.off
+    bar.BorderSizePixel = 0
+    bar.Parent = frame
+
+    local barCorner = Instance.new("UICorner")
+    barCorner.CornerRadius = UDim.new(1, 0)
+    barCorner.Parent = bar
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new((value - min) / (max - min), 0, 1, 0)
+    fill.BackgroundColor3 = CONFIG.colors.accent
+    fill.BorderSizePixel = 0
+    fill.Parent = bar
+
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(1, 0)
+    fillCorner.Parent = fill
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.Parent = bar
+
+    btn.MouseButton1Click:Connect(function()
+        local mouseX = UserInputService:GetMouseLocation().X
+        local barPos = bar.AbsolutePosition.X
+        local barSize = bar.AbsoluteSize.X
+        local percent = math.clamp((mouseX - barPos) / barSize, 0, 1)
+        local newVal = math.floor(min + (max - min) * percent)
+        lbl.Text = label .. ": " .. tostring(newVal)
+        tween(fill, 0.15, {Size = UDim2.new(percent, 0, 1, 0)}, Enum.EasingStyle.Quint)
+        if callback then callback(newVal) end
+    end)
+
+    return frame
+end
+
+local function CreateTab(parent, name)
+    local btn = CreateGlassButton(parent, name, UDim2.new(1, -10, 0, 32), UDim2.new(0, 5, 0, 0))
+    return btn
+end
+
+local function AnimateOpen(frame)
+    frame.Size = UDim2.new(0.85, 0, 0.85, 0)
+    local center = frame.AnchorPoint
+    tween(frame, CONFIG.anim.openTime, {Size = UDim2.new(1, 0, 1, 0)}, Enum.EasingStyle.Back)
+end
+
+local function AnimateTabSwitch(oldFrame, newFrame)
+    if oldFrame then
+        tween(oldFrame, CONFIG.anim.tabTime, {BackgroundTransparency = 1}, Enum.EasingStyle.Quint)
+    end
+    if newFrame then
+        newFrame.BackgroundTransparency = 1
+        tween(newFrame, CONFIG.anim.tabTime, {BackgroundTransparency = 0.2}, Enum.EasingStyle.Quint)
+    end
+end
+local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
-
-local C = {
-    bg = Color3.fromRGB(10, 10, 14),
-    panel = Color3.fromRGB(18, 18, 26),
-    card = Color3.fromRGB(28, 28, 40),
-    accent = Color3.fromRGB(155, 89, 182),
-    accent2 = Color3.fromRGB(255, 110, 199),
-    text = Color3.fromRGB(255, 255, 255),
-    dim = Color3.fromRGB(140, 140, 160),
-    enemy = Color3.fromRGB(255, 70, 70),
-    team = Color3.fromRGB(70, 170, 255),
-    on = Color3.fromRGB(155, 89, 182),
-    off = Color3.fromRGB(50, 50, 65),
-    green = Color3.fromRGB(0, 255, 100),
-    red = Color3.fromRGB(255, 80, 80)
-}
 
 local KEY_FILE = "onyx_keys.json"
 local MASTER_CODE = "ONYX-MASTER-2024"
@@ -48,6 +360,15 @@ local function generateKey()
     return key
 end
 
+local DURATIONS = {
+    ["forever"] = { duration = "forever", duration_seconds = nil },
+    ["month"] = { duration = "month", duration_seconds = 30*24*60*60 },
+    ["week"] = { duration = "week", duration_seconds = 7*24*60*60 },
+    ["day"] = { duration = "day", duration_seconds = 24*60*60 },
+    ["hour"] = { duration = "hour", duration_seconds = 60*60 },
+    ["3month"] = { duration = "3month", duration_seconds = 90*24*60*60 }
+}
+
 local function checkKey(key)
     local keys = loadKeys()
     local data = keys[key]
@@ -70,25 +391,6 @@ local function checkKey(key)
     return true, string.format("Осталось: %d д. %d ч. %d мин.", days, hours, mins)
 end
 
-local function addKey(masterCode, keyName, durationType)
-    if masterCode ~= MASTER_CODE then return false, "Неверный мастер-код" end
-    local keys = loadKeys()
-    if keys[keyName] then return false, "Ключ уже существует" end
-    local durations = {
-        ["forever"] = { duration = "forever", duration_seconds = nil },
-        ["month"] = { duration = "month", duration_seconds = 30*24*60*60 },
-        ["week"] = { duration = "week", duration_seconds = 7*24*60*60 },
-        ["day"] = { duration = "day", duration_seconds = 24*60*60 },
-        ["hour"] = { duration = "hour", duration_seconds = 60*60 },
-        ["3month"] = { duration = "3month", duration_seconds = 90*24*60*60 }
-    }
-    local dur = durations[durationType]
-    if not dur then return false, "Неизвестный тип срока" end
-    keys[keyName] = { duration = dur.duration, duration_seconds = dur.duration_seconds, expires = nil }
-    saveKeys(keys)
-    return true, "Ключ добавлен"
-end
-
 local state = {
     silentaim = false, aimbot = false, triggerbot = false,
     fov = 250, smooth = 8, trigger_delay = 8,
@@ -106,17 +408,20 @@ keyGui.ResetOnSpawn = false
 keyGui.Parent = game.CoreGui
 
 local keyFrame = Instance.new("Frame")
-keyFrame.Size = UDim2.new(0, 460, 0, 340)
-keyFrame.Position = UDim2.new(0.5, -230, 0.5, -170)
-keyFrame.BackgroundColor3 = C.bg
+keyFrame.Size = UDim2.new(0, 460, 0, 220)
+keyFrame.Position = UDim2.new(0.5, -230, 0.5, -110)
+keyFrame.BackgroundColor3 = CONFIG.colors.bg
+keyFrame.BackgroundTransparency = CONFIG.glass.panelTransparency
 keyFrame.BorderSizePixel = 0
 keyFrame.Parent = keyGui
+ApplyGlassStyle(keyFrame)
 
 local keyTitle = Instance.new("TextLabel")
 keyTitle.Size = UDim2.new(1, 0, 0, 40)
-keyTitle.BackgroundColor3 = C.panel
+keyTitle.BackgroundColor3 = CONFIG.colors.panel
+keyTitle.BackgroundTransparency = 0.1
 keyTitle.Text = "ONYX — Активация ключа"
-keyTitle.TextColor3 = C.accent2
+keyTitle.TextColor3 = CONFIG.colors.accent2
 keyTitle.Font = Enum.Font.SourceSansBold
 keyTitle.TextSize = 18
 keyTitle.Parent = keyFrame
@@ -124,65 +429,27 @@ keyTitle.Parent = keyFrame
 local keyInput = Instance.new("TextBox")
 keyInput.Size = UDim2.new(0, 420, 0, 40)
 keyInput.Position = UDim2.new(0, 20, 0, 60)
-keyInput.BackgroundColor3 = C.card
+keyInput.BackgroundColor3 = CONFIG.colors.card
+keyInput.BackgroundTransparency = 0.2
 keyInput.Text = ""
 keyInput.PlaceholderText = "ONYX-XXXXXXXXXXXX"
-keyInput.TextColor3 = C.text
+keyInput.TextColor3 = CONFIG.colors.text
 keyInput.Font = Enum.Font.SourceSans
 keyInput.TextSize = 16
 keyInput.Parent = keyFrame
+ApplyGlassStyle(keyInput, true)
 
-local keyBtn = Instance.new("TextButton")
-keyBtn.Size = UDim2.new(0, 420, 0, 40)
-keyBtn.Position = UDim2.new(0, 20, 0, 110)
-keyBtn.BackgroundColor3 = C.accent
-keyBtn.Text = "Активировать ключ"
-keyBtn.TextColor3 = C.text
-keyBtn.Font = Enum.Font.SourceSansBold
-keyBtn.TextSize = 16
-keyBtn.Parent = keyFrame
+local keyBtn = CreateGlassButton(keyFrame, "Активировать ключ", UDim2.new(0, 420, 0, 40), UDim2.new(0, 20, 0, 110))
 
 local keyStatus = Instance.new("TextLabel")
 keyStatus.Size = UDim2.new(1, 0, 0, 30)
 keyStatus.Position = UDim2.new(0, 0, 0, 160)
 keyStatus.BackgroundTransparency = 1
 keyStatus.Text = ""
-keyStatus.TextColor3 = C.red
+keyStatus.TextColor3 = CONFIG.colors.red
 keyStatus.Font = Enum.Font.SourceSans
 keyStatus.TextSize = 14
 keyStatus.Parent = keyFrame
-
-local masterInput = Instance.new("TextBox")
-masterInput.Size = UDim2.new(0, 200, 0, 40)
-masterInput.Position = UDim2.new(0, 20, 0, 210)
-masterInput.BackgroundColor3 = C.card
-masterInput.Text = ""
-masterInput.PlaceholderText = "Мастер-код"
-masterInput.TextColor3 = C.text
-masterInput.Font = Enum.Font.SourceSans
-masterInput.TextSize = 14
-masterInput.Parent = keyFrame
-
-local durationInput = Instance.new("TextBox")
-durationInput.Size = UDim2.new(0, 200, 0, 40)
-durationInput.Position = UDim2.new(0, 240, 0, 210)
-durationInput.BackgroundColor3 = C.card
-durationInput.Text = ""
-durationInput.PlaceholderText = "forever/month/week/day/hour/3month"
-durationInput.TextColor3 = C.text
-durationInput.Font = Enum.Font.SourceSans
-durationInput.TextSize = 14
-durationInput.Parent = keyFrame
-
-local addBtn = Instance.new("TextButton")
-addBtn.Size = UDim2.new(0, 420, 0, 40)
-addBtn.Position = UDim2.new(0, 20, 0, 260)
-addBtn.BackgroundColor3 = Color3.fromRGB(80, 180, 80)
-addBtn.Text = "Добавить новый ключ (по мастер-коду)"
-addBtn.TextColor3 = C.text
-addBtn.Font = Enum.Font.SourceSansBold
-addBtn.TextSize = 14
-addBtn.Parent = keyFrame
 
 local function startMainCheat()
     local gui = Instance.new("ScreenGui")
@@ -193,17 +460,20 @@ local function startMainCheat()
     local main = Instance.new("Frame")
     main.Size = UDim2.new(0, 920, 0, 520)
     main.Position = UDim2.new(0.5, -460, 0.5, -260)
-    main.BackgroundColor3 = C.bg
+    main.BackgroundColor3 = CONFIG.colors.bg
+    main.BackgroundTransparency = CONFIG.glass.panelTransparency
     main.BorderSizePixel = 0
     main.Parent = gui
     main.Active = true
     main.Draggable = true
+    ApplyGlassStyle(main)
 
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, 0, 0, 40)
-    title.BackgroundColor3 = C.panel
+    title.BackgroundColor3 = CONFIG.colors.panel
+    title.BackgroundTransparency = 0.1
     title.Text = "ONYX — The Lost Front"
-    title.TextColor3 = C.accent2
+    title.TextColor3 = CONFIG.colors.accent2
     title.Font = Enum.Font.SourceSansBold
     title.TextSize = 20
     title.Parent = main
@@ -222,83 +492,89 @@ local function startMainCheat()
     local function createColumn(name, width)
         local col = Instance.new("Frame")
         col.Size = UDim2.new(0, width or 200, 1, 0)
-        col.BackgroundColor3 = C.panel
+        col.BackgroundColor3 = CONFIG.colors.panel
+        col.BackgroundTransparency = 0.2
+        col.BorderSizePixel = 0
         col.Parent = cols
+        ApplyGlassStyle(col, true)
+
         local header = Instance.new("TextLabel")
         header.Size = UDim2.new(1, 0, 0, 28)
-        header.BackgroundColor3 = C.bg
+        header.BackgroundColor3 = CONFIG.colors.bg
+        header.BackgroundTransparency = 0.1
         header.Text = name
-        header.TextColor3 = C.accent2
+        header.TextColor3 = CONFIG.colors.accent2
         header.Font = Enum.Font.SourceSansBold
         header.TextSize = 15
         header.Parent = col
+
         local list = Instance.new("Frame")
         list.Size = UDim2.new(1, 0, 1, -33)
         list.Position = UDim2.new(0, 0, 0, 33)
         list.BackgroundTransparency = 1
         list.Parent = col
+
         local ll = Instance.new("UIListLayout")
-        ll.Padding = UDim.new(0, 4)
+        ll.Padding = UDim.new(0, 6)
         ll.Parent = list
+
         return list
     end
 
-    local function createToggle(parent, label, key)
-        local frame = Instance.new("Frame")
-        frame.Size = UDim2.new(1, -10, 0, 32)
-        frame.BackgroundColor3 = C.card
-        frame.Parent = parent
-        local lbl = Instance.new("TextLabel")
-        lbl.Size = UDim2.new(0.7, 0, 1, 0)
-        lbl.Position = UDim2.new(0, 8, 0, 0)
-        lbl.BackgroundTransparency = 1
-        lbl.Text = label
-        lbl.TextColor3 = C.text
-        lbl.Font = Enum.Font.SourceSans
-        lbl.TextSize = 14
-        lbl.TextXAlignment = Enum.TextXAlignment.Left
-        lbl.Parent = frame
-        local btn = Instance.new("TextButton")
-        btn.Size = UDim2.new(0, 34, 0, 16)
-        btn.Position = UDim2.new(1, -42, 0.5, -8)
-        btn.BackgroundColor3 = state[key] and C.on or C.off
-        btn.Text = ""
-        btn.Parent = frame
-        local dot = Instance.new("Frame")
-        dot.Size = UDim2.new(0, 12, 0, 12)
-        dot.Position = UDim2.new(0, state[key] and 20 or 2, 0.5, -6)
-        dot.BackgroundColor3 = C.text
-        dot.Parent = btn
-        btn.MouseButton1Click:Connect(function()
-            state[key] = not state[key]
-            btn.BackgroundColor3 = state[key] and C.on or C.off
-            dot.Position = UDim2.new(0, state[key] and 20 or 2, 0.5, -6)
-        end)
-    end
-
     local aimList = createColumn("Aimbot", 210)
-    createToggle(aimList, "Silent Aim", "silentaim")
-    createToggle(aimList, "Aimbot", "aimbot")
-    createToggle(aimList, "TriggerBot", "triggerbot")
-    createToggle(aimList, "Team Check", "teamcheck")
+    CreateToggle(aimList, "Silent Aim", false, function(v) state.silentaim = v end)
+    CreateToggle(aimList, "Aimbot", false, function(v) state.aimbot = v end)
+    CreateToggle(aimList, "TriggerBot", false, function(v) state.triggerbot = v end)
+    CreateToggle(aimList, "Team Check", true, function(v) state.teamcheck = v end)
 
     local movList = createColumn("Movement", 210)
-    createToggle(movList, "Fly", "fly")
-    createToggle(movList, "Speed", "speed")
-    createToggle(movList, "NoClip", "noclip")
-    createToggle(movList, "High Jump", "highjump")
-    createToggle(movList, "Infinite Jump", "infjump")
+    CreateToggle(movList, "Fly", false, function(v) state.fly = v end)
+    CreateToggle(movList, "Speed", false, function(v) state.speed = v end)
+    CreateToggle(movList, "NoClip", false, function(v) state.noclip = v end)
+    CreateToggle(movList, "High Jump", false, function(v) state.highjump = v end)
+    CreateToggle(movList, "Infinite Jump", false, function(v) state.infjump = v end)
 
     local plList = createColumn("Player", 210)
-    createToggle(plList, "God Mode", "godmode")
-    createToggle(plList, "Anti AFK", "antiafk")
-    createToggle(plList, "Auto Respawn", "autorespawn")
+    CreateToggle(plList, "God Mode", false, function(v) state.godmode = v end)
+    CreateToggle(plList, "Anti AFK", false, function(v) state.antiafk = v end)
+    CreateToggle(plList, "Auto Respawn", false, function(v) state.autorespawn = v end)
 
     local visList = createColumn("Visuals", 210)
-    createToggle(visList, "ESP", "esp")
-    createToggle(visList, "Full Bright", "fullbright")
-    createToggle(visList, "Optimization", "optimization")
-    createToggle(visList, "No Fog", "nofog")
+    CreateToggle(visList, "ESP", false, function(v) state.esp = v end)
+    CreateToggle(visList, "Boxes", false, function(v) state.boxes = v end)
+    CreateToggle(visList, "Health Bar", false, function(v) state.healthbar = v end)
+    CreateToggle(visList, "Name Tags", false, function(v) state.nametags = v end)
+    CreateToggle(visList, "Tracers", false, function(v) state.tracers = v end)
+    CreateToggle(visList, "Chams", false, function(v) state.chams = v end)
+    CreateToggle(visList, "Full Bright", false, function(v) state.fullbright = v end)
+    CreateToggle(visList, "Optimization", false, function(v) state.optimization = v end)
+    CreateToggle(visList, "No Fog", false, function(v) state.nofog = v end)
+
+    AnimateOpen(main)
+
+    UserInputService.InputBegan:Connect(function(input, gp)
+        if input.KeyCode == Enum.KeyCode.Insert then
+            main.Visible = not main.Visible
+        end
+    end)
+end
+
+local fovCircle
+
+local function startVisuals()
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "OnyxVisuals"
+    gui.ResetOnSpawn = false
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    gui.Parent = game.CoreGui
+
+    local espFolder = Instance.new("Folder")
+    espFolder.Name = "OnyxESP"
+    espFolder.Parent = gui
+
+    local tracerFolder = Instance.new("Folder")
+    tracerFolder.Name = "OnyxTracers"
+    tracerFolder.Parent = gui
 
     local espCache = {}
     local function createESP(player)
@@ -308,7 +584,7 @@ local function startMainCheat()
         if espCache[player] then return end
         local hl = Instance.new("Highlight")
         hl.Name = "OnyxESP"
-        hl.FillColor = (state.teamcheck and player.Team == LocalPlayer.Team) and C.team or C.enemy
+        hl.FillColor = (state.teamcheck and player.Team == LocalPlayer.Team) and CONFIG.colors.team or CONFIG.colors.enemy
         hl.OutlineColor = Color3.fromRGB(255,255,255)
         hl.FillTransparency = 0.5
         hl.Adornee = char
@@ -375,9 +651,9 @@ local function startMainCheat()
             for player, hl in pairs(espCache) do
                 if player.Character and hl then
                     if state.teamcheck and player.Team == LocalPlayer.Team then
-                        hl.FillColor = C.team
+                        hl.FillColor = CONFIG.colors.team
                     else
-                        hl.FillColor = C.enemy
+                        hl.FillColor = CONFIG.colors.enemy
                     end
                 end
             end
@@ -437,34 +713,6 @@ local function startMainCheat()
         end
     end)
 
-    local respawnConn = {}
-    RunService.Heartbeat:Connect(function()
-        if state.autorespawn then
-            for _, p in ipairs(Players:GetPlayers()) do
-                if not respawnConn[p] then
-                    local function setup(player)
-                        if respawnConn[player] then respawnConn[player]:Disconnect() end
-                        local function onChar(char)
-                            local hum = char:WaitForChild("Humanoid", 10)
-                            if not hum then return end
-                            hum.Died:Connect(function()
-                                task.wait(3)
-                                if player.Parent and player.Character == char then
-                                    pcall(function() player:LoadCharacterAsync() end)
-                                end
-                            end)
-                        end
-                        if player.Character then onChar(player.Character) end
-                        respawnConn[player] = player.CharacterAdded:Connect(onChar)
-                    end
-                    setup(p)
-                end
-            end
-        else
-            for p, conn in pairs(respawnConn) do conn:Disconnect() respawnConn[p] = nil end
-        end
-    end)
-
     LocalPlayer.Idled:Connect(function()
         if state.antiafk then
             pcall(function()
@@ -474,45 +722,132 @@ local function startMainCheat()
         end
     end)
 
-    UserInputService.InputBegan:Connect(function(input, gp)
-        if input.KeyCode == Enum.KeyCode.Insert then
-            main.Visible = not main.Visible
-        end
-    end)
+    fovCircle = Instance.new("Frame")
+    fovCircle.Name = "OnyxFOV"
+    fovCircle.Size = UDim2.new(0, state.fov * 2, 0, state.fov * 2)
+    fovCircle.Position = UDim2.new(0.5, -state.fov, 0.5, -state.fov)
+    fovCircle.BackgroundTransparency = 1
+    fovCircle.BorderSizePixel = 2
+    fovCircle.BorderColor3 = CONFIG.colors.accent2
+    fovCircle.Parent = gui
+end
+
+local oldStart = startMainCheat
+startMainCheat = function()
+    startVisuals()
+    oldStart()
 end
 
 keyBtn.MouseButton1Click:Connect(function()
-    local ok, msg = checkKey(keyInput.Text)
+    local key = keyInput.Text:gsub("%s+", ""):upper()
+
+    if key == MASTER_CODE then
+        keyGui:Destroy()
+
+        local adminGui = Instance.new("ScreenGui")
+        adminGui.Name = "OnyxAdmin"
+        adminGui.ResetOnSpawn = false
+        adminGui.Parent = game.CoreGui
+
+        local frame = Instance.new("Frame")
+        frame.Size = UDim2.new(0, 420, 0, 280)
+        frame.Position = UDim2.new(0.5, -210, 0.5, -140)
+        frame.BackgroundColor3 = CONFIG.colors.bg
+        frame.BackgroundTransparency = CONFIG.glass.panelTransparency
+        frame.BorderSizePixel = 0
+        frame.Parent = adminGui
+        ApplyGlassStyle(frame)
+
+        local title = Instance.new("TextLabel")
+        title.Size = UDim2.new(1, 0, 0, 36)
+        title.BackgroundColor3 = CONFIG.colors.panel
+        title.BackgroundTransparency = 0.1
+        title.Text = "ONYX — Админ-панель"
+        title.TextColor3 = CONFIG.colors.accent2
+        title.Font = Enum.Font.SourceSansBold
+        title.TextSize = 18
+        title.Parent = frame
+
+        local keyBox = Instance.new("TextBox")
+        keyBox.Size = UDim2.new(0, 380, 0, 36)
+        keyBox.Position = UDim2.new(0, 20, 0, 50)
+        keyBox.BackgroundColor3 = CONFIG.colors.card
+        keyBox.BackgroundTransparency = 0.2
+        keyBox.PlaceholderText = "Ключ (пусто — сгенерирует)"
+        keyBox.Text = ""
+        keyBox.TextColor3 = CONFIG.colors.text
+        keyBox.Parent = frame
+        ApplyGlassStyle(keyBox, true)
+
+        local durBox = Instance.new("TextBox")
+        durBox.Size = UDim2.new(0, 380, 0, 36)
+        durBox.Position = UDim2.new(0, 20, 0, 96)
+        durBox.BackgroundColor3 = CONFIG.colors.card
+        durBox.BackgroundTransparency = 0.2
+        durBox.PlaceholderText = "Срок: forever/month/week/day/hour/3month"
+        durBox.Text = ""
+        durBox.TextColor3 = CONFIG.colors.text
+        durBox.Parent = frame
+        ApplyGlassStyle(durBox, true)
+
+        local createBtn = CreateGlassButton(frame, "Создать ключ", UDim2.new(0, 380, 0, 38), UDim2.new(0, 20, 0, 142))
+
+        local status = Instance.new("TextLabel")
+        status.Size = UDim2.new(1, 0, 0, 30)
+        status.Position = UDim2.new(0, 0, 0, 190)
+        status.BackgroundTransparency = 1
+        status.Text = ""
+        status.TextColor3 = CONFIG.colors.green
+        status.Parent = frame
+
+        createBtn.MouseButton1Click:Connect(function()
+            local dur = durBox.Text:lower():gsub("%s+", "")
+            if dur == "" then
+                status.Text = "Укажи срок"
+                status.TextColor3 = CONFIG.colors.red
+                return
+            end
+            local newKey = keyBox.Text:gsub("%s+", ""):upper()
+            if newKey == "" then newKey = generateKey() end
+
+            local keys = loadKeys()
+            if keys[newKey] then
+                status.Text = "Ключ уже существует"
+                status.TextColor3 = CONFIG.colors.red
+                return
+            end
+
+            local d = DURATIONS[dur]
+            if not d then
+                status.Text = "Неверный срок"
+                status.TextColor3 = CONFIG.colors.red
+                return
+            end
+
+            keys[newKey] = { duration = d.duration, duration_seconds = d.duration_seconds, expires = nil }
+            saveKeys(keys)
+            status.Text = "Создан: " .. newKey .. " (" .. dur .. ")"
+            status.TextColor3 = CONFIG.colors.green
+            keyBox.Text = ""
+        end)
+        return
+    end
+
+    local ok, msg = checkKey(key)
     if ok then
         keyStatus.Text = "Ключ активирован! " .. msg
-        keyStatus.TextColor3 = C.green
+        keyStatus.TextColor3 = CONFIG.colors.green
         task.wait(1)
         keyGui:Destroy()
-        print("[Onyx] Key accepted: " .. msg)
         startMainCheat()
     else
         keyStatus.Text = "Ошибка: " .. msg
-        keyStatus.TextColor3 = C.red
+        keyStatus.TextColor3 = CONFIG.colors.red
     end
 end)
-
-addBtn.MouseButton1Click:Connect(function()
-    local newKey = generateKey()
-    local ok, msg = addKey(masterInput.Text, newKey, durationInput.Text)
-    if ok then
-        keyStatus.Text = "Новый ключ: " .. newKey .. " (" .. durationInput.Text .. ")"
-        keyStatus.TextColor3 = C.green
-    else
-        keyStatus.Text = "Ошибка: " .. msg
-        keyStatus.TextColor3 = C.red
-    end
-end)
-
-local fovCircle
-
-local function startVisuals()
+local function startESPVisuals()
     local gui = Instance.new("ScreenGui")
-    gui.Name = "OnyxVisuals"
+    gui.Name = "OnyxESPVisuals"
     gui.ResetOnSpawn = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = game.CoreGui
@@ -569,7 +904,7 @@ local function startVisuals()
         label.Size = UDim2.new(1, 0, 1, 0)
         label.BackgroundTransparency = 1
         label.Text = player.DisplayName
-        label.TextColor3 = C.text
+        label.TextColor3 = CONFIG.colors.text
         label.TextStrokeTransparency = 0
         label.Font = Enum.Font.SourceSansBold
         label.TextSize = 16
@@ -589,7 +924,7 @@ local function startVisuals()
         box.Name = "OnyxBox_" .. player.Name
         box.BackgroundTransparency = 1
         box.BorderSizePixel = 2
-        box.BorderColor3 = C.enemy
+        box.BorderColor3 = CONFIG.colors.enemy
         box.Parent = espFolder
 
         return box, root
@@ -604,7 +939,7 @@ local function startVisuals()
 
         local line = Instance.new("Frame")
         line.Name = "OnyxTracer_" .. player.Name
-        line.BackgroundColor3 = C.enemy
+        line.BackgroundColor3 = CONFIG.colors.enemy
         line.BorderSizePixel = 0
         line.Size = UDim2.new(0, 2, 0, 2)
         line.Parent = tracerFolder
@@ -621,7 +956,7 @@ local function startVisuals()
             if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
                 local hl = Instance.new("Highlight")
                 hl.Name = "OnyxCham"
-                hl.FillColor = C.enemy
+                hl.FillColor = CONFIG.colors.enemy
                 hl.OutlineColor = Color3.fromRGB(255, 255, 255)
                 hl.FillTransparency = 0.5
                 hl.Adornee = part
@@ -660,7 +995,7 @@ local function startVisuals()
                             box.Position = UDim2.new(0, left, 0, top)
                             box.Size = UDim2.new(0, right - left, 0, bottom - top)
                             box.Visible = true
-                            box.BorderColor3 = (state.teamcheck and player.Team == LocalPlayer.Team) and C.team or C.enemy
+                            box.BorderColor3 = (state.teamcheck and player.Team == LocalPlayer.Team) and CONFIG.colors.team or CONFIG.colors.enemy
                         elseif boxes[player] then
                             boxes[player][1].Visible = false
                         end
@@ -707,7 +1042,7 @@ local function startVisuals()
                             line.Position = UDim2.new(0, center.X, 0, center.Y)
                             line.Size = UDim2.new(0, 2, 0, dist)
                             line.Rotation = angle - 90
-                            line.BackgroundColor3 = (state.teamcheck and player.Team == LocalPlayer.Team) and C.team or C.enemy
+                            line.BackgroundColor3 = (state.teamcheck and player.Team == LocalPlayer.Team) and CONFIG.colors.team or CONFIG.colors.enemy
                             line.Visible = true
                         elseif tracers[player] then
                             tracers[player][1].Visible = false
@@ -727,29 +1062,10 @@ local function startVisuals()
     end
 
     RunService.RenderStepped:Connect(updateESP)
-
-    fovCircle = Instance.new("Frame")
-    fovCircle.Name = "OnyxFOV"
-    fovCircle.Size = UDim2.new(0, state.fov * 2, 0, state.fov * 2)
-    fovCircle.Position = UDim2.new(0.5, -state.fov, 0.5, -state.fov)
-    fovCircle.BackgroundTransparency = 1
-    fovCircle.BorderSizePixel = 2
-    fovCircle.BorderColor3 = C.accent2
-    fovCircle.Parent = gui
-
-    RunService.RenderStepped:Connect(function()
-        if state.show_fov then
-            fovCircle.Size = UDim2.new(0, state.fov * 2, 0, state.fov * 2)
-            fovCircle.Position = UDim2.new(0.5, -state.fov, 0.5, -state.fov)
-            fovCircle.Visible = true
-        else
-            fovCircle.Visible = false
-        end
-    end)
 end
 
-local oldStart = startMainCheat
-startMainCheat = function()
-    startVisuals()
-    oldStart()
+local oldVisuals = startVisuals
+startVisuals = function()
+    oldVisuals()
+    startESPVisuals()
 end
