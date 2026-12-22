@@ -1070,3 +1070,163 @@ startVisuals = function()
     oldVisuals()
     startESPVisuals()
 end
+local function startLogic()
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local UserInputService = game:GetService("UserInputService")
+    local LocalPlayer = Players.LocalPlayer
+    local Camera = workspace.CurrentCamera
+
+    local espCache = {}
+
+    local function createESP(player)
+        if player == LocalPlayer then return end
+        local char = player.Character
+        if not char then return end
+        if espCache[player] then return end
+        local hl = Instance.new("Highlight")
+        hl.Name = "OnyxESP"
+        hl.FillColor = (state.teamcheck and player.Team == LocalPlayer.Team) and CONFIG.colors.team or CONFIG.colors.enemy
+        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+        hl.FillTransparency = 0.5
+        hl.Adornee = char
+        hl.Parent = char
+        espCache[player] = hl
+    end
+
+    local function removeESP(player)
+        if espCache[player] then espCache[player]:Destroy() espCache[player] = nil end
+    end
+
+    Players.PlayerAdded:Connect(function(p)
+        p.CharacterAdded:Connect(function()
+            task.wait(1)
+            if state.esp then createESP(p) end
+        end)
+    end)
+    Players.PlayerRemoving:Connect(removeESP)
+    for _, p in ipairs(Players:GetPlayers()) do if p.Character then createESP(p) end end
+
+    local function getTarget()
+        local closest, shortest = nil, math.huge
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                if state.teamcheck and player.Team == LocalPlayer.Team then continue end
+                local part = player.Character:FindFirstChild(state.bone)
+                if part then
+                    local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
+                    if onScreen then
+                        local center = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+                        local dist = (Vector2.new(pos.X, pos.Y) - center).Magnitude
+                        if dist < shortest and dist < state.fov then
+                            shortest = dist
+                            closest = { part = part, pos = pos, dist = dist, player = player }
+                        end
+                    end
+                end
+            end
+        end
+        return closest
+    end
+
+    RunService.RenderStepped:Connect(function()
+        local target = getTarget()
+        if target then
+            local center = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+            local delta = Vector2.new(target.pos.X, target.pos.Y) - center
+            if state.aimbot then
+                mousemoverel(delta.X * (state.smooth / 100), delta.Y * (state.smooth / 100))
+            end
+            if state.silentaim then
+                mousemoverel(delta.X, delta.Y)
+            end
+            if state.triggerbot and target.dist < 30 then
+                task.delay(state.trigger_delay / 100, function()
+                    if target and target.part and target.part.Parent then
+                        mouse1click()
+                    end
+                end)
+            end
+        end
+
+        if state.esp then
+            for player, hl in pairs(espCache) do
+                if player.Character and hl then
+                    if state.teamcheck and player.Team == LocalPlayer.Team then
+                        hl.FillColor = CONFIG.colors.team
+                    else
+                        hl.FillColor = CONFIG.colors.enemy
+                    end
+                end
+            end
+        end
+
+        if state.optimization then
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                if obj:IsA("BasePart") and (obj.Name:lower():find("tree") or obj.Name:lower():find("grass")) then
+                    obj.Transparency = 1
+                end
+                if obj:IsA("ParticleEmitter") then obj.Enabled = false end
+            end
+        end
+
+        if state.fullbright then
+            Lighting.Brightness = 2
+            Lighting.Ambient = Color3.fromRGB(150,150,150)
+        end
+        if state.nofog then Lighting.FogEnd = 100000 end
+    end)
+
+    RunService.Heartbeat:Connect(function()
+        if LocalPlayer.Character then
+            local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            local root = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if hum and root then
+                if state.speed then hum.WalkSpeed = state.walkspeed end
+                if state.fly then
+                    local bv = root:FindFirstChild("OnyxFly")
+                    if not bv then
+                        bv = Instance.new("BodyVelocity")
+                        bv.Name = "OnyxFly"
+                        bv.MaxForce = Vector3.new(1e5,1e5,1e5)
+                        bv.Parent = root
+                    end
+                    bv.Velocity = Vector3.zero
+                    if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                        bv.Velocity = Camera.CFrame.LookVector * 50
+                    end
+                else
+                    local bv = root:FindFirstChild("OnyxFly")
+                    if bv then bv:Destroy() end
+                end
+                if state.noclip then
+                    for _, p in ipairs(LocalPlayer.Character:GetDescendants()) do
+                        if p:IsA("BasePart") then p.CanCollide = false end
+                    end
+                else
+                    for _, p in ipairs(LocalPlayer.Character:GetDescendants()) do
+                        if p:IsA("BasePart") then p.CanCollide = true end
+                    end
+                end
+                if state.highjump then hum.JumpPower = 100 end
+                if state.infjump then hum.UseJumpPower = true; hum.JumpPower = 50 end
+                if state.godmode then hum.Health = hum.MaxHealth end
+            end
+        end
+    end)
+
+    LocalPlayer.Idled:Connect(function()
+        if state.antiafk then
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end
+    end)
+end
+
+local oldStartLogic = startMainCheat
+startMainCheat = function()
+    oldStartLogic()
+    startLogic()
+end
